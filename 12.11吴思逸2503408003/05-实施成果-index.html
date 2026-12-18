@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClassFlow 优化成果演示 · 现场版</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --brand: #3730a3;
+      --brand-2: #4f46e5;
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --ok: #059669;
+      --ok-bg: #ecfdf5;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --err: #dc2626;
+      --err-bg: #fef2f2;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Microsoft YaHei", Arial, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.6; }
+
+    .appbar { display: flex; align-items: center; gap: 14px; padding: 12px 24px; background: var(--brand); color: #fff; }
+    .logo { width: 34px; height: 34px; border-radius: 9px; background: var(--brand-2); display: flex; align-items: center; justify-content: center; font-weight: 500; font-size: 15px; letter-spacing: .5px; }
+    .appbar h1 { margin: 0; font-size: 16px; font-weight: 500; }
+    .appbar .sub { font-size: 12px; opacity: .75; }
+    .appbar .spacer { flex: 1; }
+    .pill { font-size: 12px; padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); white-space: nowrap; }
+    .pill.live { background: rgba(255,255,255,.14); }
+    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #34d399; margin-right: 6px; vertical-align: 1px; }
+
+    .stage { max-width: 1120px; margin: 0 auto; padding: 18px 20px 40px; }
+    .boot-alert { display: none; background: var(--err-bg); color: var(--err); border: 1px solid #fecaca; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; font-size: 13px; }
+
+    .demo-bar { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-bottom: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.03); }
+    .demo-bar .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .demo-btn { font-size: 15px; font-weight: 500; padding: 11px 22px; border: 0; border-radius: 9px; background: var(--brand-2); color: #fff; cursor: pointer; }
+    .demo-btn:disabled { opacity: .55; cursor: default; }
+    .demo-btn:hover:not(:disabled) { filter: brightness(.95); }
+    .progress-text { font-size: 13px; color: var(--muted); }
+    .progress-track { flex: 1; min-width: 120px; height: 7px; border-radius: 999px; background: #e0e7ff; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0; border-radius: 999px; background: var(--brand-2); transition: width .35s ease; }
+    .narration { margin-top: 12px; background: #eef2ff; border-left: 3px solid var(--brand-2); border-radius: 6px; padding: 10px 14px; font-size: 13px; color: #3730a3; min-height: 44px; }
+
+    .dashboard { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+    .kpi .label { font-size: 12px; color: var(--muted); }
+    .kpi .value { font-size: 26px; font-weight: 500; color: var(--brand); line-height: 1.25; margin-top: 3px; }
+    .kpi .hint { font-size: 11px; color: var(--muted); }
+
+    section.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.03); transition: border-color .3s, box-shadow .3s, transform .3s; }
+    section.card.spotlight { border-color: var(--brand-2); box-shadow: 0 0 0 3px rgba(79,70,229,.14); transform: translateY(-2px); }
+    .card-head { display: flex; align-items: center; gap: 11px; margin-bottom: 14px; }
+    .step-no { width: 27px; height: 27px; border-radius: 8px; background: var(--brand); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; flex-shrink: 0; }
+    .card-head h2 { margin: 0; font-size: 16px; font-weight: 500; }
+    .card-head .tag { margin-left: auto; font-size: 11px; padding: 3px 9px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); }
+    .card-head .tag.can { background: #eef2ff; color: var(--brand-2); }
+
+    textarea, select { width: 100%; border: 1px solid #d1d5db; border-radius: 7px; padding: 10px; font-family: Consolas, Monaco, monospace; font-size: 13px; background: #fff; }
+    textarea { min-height: 132px; resize: vertical; }
+    select { font-family: inherit; font-size: 14px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; margin: 12px 0; }
+    button { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 7px; background: var(--brand-2); color: #fff; font-size: 14px; cursor: pointer; }
+    button.secondary { background: #475569; }
+    button:hover { filter: brightness(.94); }
+    label { font-size: 13px; }
+    .summary { font-weight: 500; color: var(--ok); font-size: 13px; }
+    .result { white-space: pre-wrap; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 7px; padding: 12px; font-size: 13px; min-height: 46px; }
+    .result.ok { background: var(--ok-bg); border-color: #a7f3d0; color: #065f46; }
+    .result.fail { background: var(--err-bg); border-color: #fecaca; color: #991b1b; }
+    .table-wrap { overflow-x: auto; margin-top: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
+    th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; }
+    th { background: #f1f5f9; font-weight: 500; }
+    tr.row-error { background: #fef2f2; color: #991b1b; }
+    tr.row-warning { background: #fffbeb; color: #92400e; }
+    tr.row-error td:first-child, tr.row-warning td:first-child { font-weight: 500; }
+    .field { margin-bottom: 10px; }
+    .field .hint { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .dist { margin-top: 12px; display: grid; gap: 7px; }
+    .dist-row { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+    .dist-label { width: 16px; font-weight: 500; }
+    .dist-track { flex: 1; height: 14px; border-radius: 4px; background: #eef2f7; overflow: hidden; }
+    .dist-fill { height: 100%; background: var(--brand-2); border-radius: 4px; }
+    .dist-fill.correct { background: var(--ok); }
+    .dist-val { width: 92px; text-align: right; color: var(--muted); }
+    .coach { margin-top: 12px; font-size: 12px; color: var(--muted); background: #f8fafc; border-radius: 6px; padding: 9px 12px; }
+    .coach b { color: var(--brand); font-weight: 500; }
+    @media (max-width: 760px) { .dashboard { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+    @media (max-width: 600px) { .appbar, .stage { padding-left: 12px; padding-right: 12px; } button, .demo-btn { width: 100%; } .pill { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="appbar">
+    <div class="logo">CF</div>
+    <div>
+      <h1>ClassFlow 课堂系统 · 优化成果演示</h1>
+      <div class="sub">课堂数据入仓与公平考核增强 · 期末上机现场版</div>
+    </div>
+    <div class="spacer"></div>
+    <span class="pill live"><span class="dot"></span>课堂进行中</span>
+    <span class="pill">会话 ISAD-20261218-001</span>
+  </div>
+
+  <div class="stage">
+    <div id="bootAlert" class="boot-alert">
+      未检测到 js/ 目录下的四个模块。请用本地服务器打开：<b>python -m http.server 8000 --directory 05-实施成果</b>，再访问 http://localhost:8000。直接双击本文件时，请确认 js/ 子目录与 05-实施成果-index.html 在同一目录。
+    </div>
+
+    <div class="demo-bar">
+      <div class="top">
+        <button id="demoBtn" class="demo-btn">▶ 一键演示</button>
+        <span id="progressText" class="progress-text">就绪 · 共 4 个演示步骤</span>
+        <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+      </div>
+      <div id="narration" class="narration">点击下方「一键演示」，系统将依次走到每个功能区、自动执行并高亮当前步骤，你可以直接照着左侧讲解词现场说明。</div>
+    </div>
+
+    <div class="dashboard">
+      <div class="kpi"><div class="label">名单有效行</div><div id="kpiRoster" class="value">0</div><div class="hint">A1 · 行级校验通过</div></div>
+      <div class="kpi"><div class="label">有效作答</div><div id="kpiAnswers" class="value">0</div><div class="hint">A4 · 去重后计入</div></div>
+      <div class="kpi"><div class="label">正确率</div><div id="kpiRate" class="value">—</div><div class="hint">A4 · 按正确答案计算</div></div>
+      <div class="kpi"><div class="label">归档文件</div><div id="kpiArchive" class="value">0</div><div class="hint">A5 · 文本归档类型数</div></div>
+    </div>
+
+    <section class="card" id="sec1">
+      <div class="card-head">
+        <div class="step-no">1</div>
+        <h2>名单导入健壮性</h2>
+        <span class="tag">A1 · 已实现</span>
+      </div>
+      <div class="field">
+        <div class="hint">粘贴名单，支持 TSV / CSV / JSON。下方样例故意包含重复学号、非法学号和缺失专业。</div>
+        <textarea id="rosterInput">学号	姓名	专业
+20231234567	张三	信息资源管理
+20231234567	张三	信息资源管理
+12345	李四	档案学
+20239876543	王五	
+20237776655	赵六	图书馆学</textarea>
+      </div>
+      <div class="actions">
+        <button id="checkRosterBtn">校验并预览</button>
+        <span id="rosterSummary" class="summary"></span>
+      </div>
+      <div id="issueList" class="result" aria-live="polite"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>原行号</th><th>学号</th><th>姓名</th><th>专业</th><th>状态</th></tr></thead>
+          <tbody id="rosterRows"></tbody>
+        </table>
+      </div>
+      <div class="coach"><b>讲解要点：</b>系统逐行校验，重复学号与非法格式在预览表格中高亮标红/标黄并标注行号与原因，专业缺省自动补全为"未填写"；顶部给出成功/跳过汇总，导入结果可追溯。</div>
+    </section>
+
+    <section class="card" id="sec2">
+      <div class="card-head">
+        <div class="step-no">2</div>
+        <h2>答题统计增强</h2>
+        <span class="tag">A4 · 已实现</span>
+      </div>
+      <div class="field">
+        <div class="hint">答卷数据为 JSON；同一 display_name 对同一题只计首次作答，重复提交被拦截。</div>
+        <textarea id="answersInput">[{"id":1,"question_id":101,"display_name":"S-1","choice":0},{"id":2,"question_id":101,"display_name":"S-2","choice":1},{"id":3,"question_id":101,"display_name":"S-3","choice":1},{"id":4,"question_id":101,"display_name":"S-4","choice":1},{"id":5,"question_id":101,"display_name":"S-2","choice":0}]</textarea>
+      </div>
+      <div class="actions">
+        <label for="correctIndex">正确答案：</label>
+        <select id="correctIndex" style="width:88px">
+          <option value="0">A</option>
+          <option value="1" selected>B</option>
+          <option value="2">C</option>
+          <option value="3">D</option>
+        </select>
+        <button id="runStatsBtn">去重并统计</button>
+        <button id="csvBtn" class="secondary">导出 CSV</button>
+        <button id="emptyBtn" class="secondary">测试空状态</button>
+      </div>
+      <div id="statsResult" class="result" aria-live="polite"></div>
+      <div id="statsChart" class="dist"></div>
+      <div class="coach"><b>讲解要点：</b>5 条原始答卷里，S-2 重复作答被拦截，只计首次；分布条直观展示各选项人数占比，正确率低于 60% 时给出「建议复讲」提示，并可一键导出 CSV。</div>
+    </section>
+
+    <section class="card" id="sec3">
+      <div class="card-head">
+        <div class="step-no">3</div>
+        <h2>课堂数据入仓预览</h2>
+        <span class="tag">A5 · 已实现</span>
+      </div>
+      <div class="actions">
+        <label for="privacyMode">脱敏模式：</label>
+        <select id="privacyMode" style="width:150px">
+          <option value="hash" selected>学号哈希</option>
+          <option value="last4">后四位</option>
+          <option value="alias">课堂假名</option>
+          <option value="raw">原值（仅内部）</option>
+        </select>
+        <button id="buildArchiveBtn">生成归档文件</button>
+        <button id="downloadBtn" class="secondary">下载全部归档文件</button>
+      </div>
+      <div id="archiveResult" class="result" aria-live="polite"></div>
+      <div class="coach"><b>讲解要点：</b>名单、考勤、弹幕、题目、答卷、统计六类数据连同清单一起，以 JSON/CSV 文本归档到按会话划分的目录；学号按所选模式脱敏，文件中不含任何 PAT，可提交到 GitHub 测试仓库做版本化追溯。</div>
+    </section>
+
+    <section class="card" id="sec4">
+      <div class="card-head">
+        <div class="step-no">4</div>
+        <h2>归档失败降级提示</h2>
+        <span class="tag can">异常态 · 可演示</span>
+      </div>
+      <div class="actions">
+        <button class="failure-btn" data-status="401">模拟 401</button>
+        <button class="failure-btn secondary" data-status="409">模拟 409</button>
+        <button class="failure-btn secondary" data-status="429">模拟 429</button>
+        <button class="failure-btn secondary" data-status="network">模拟网络失败</button>
+      </div>
+      <div id="failureResult" class="result" aria-live="polite"></div>
+      <div class="coach"><b>讲解要点：</b>仓库提交失败时按鉴权(401)、冲突(409)、限流(429)和网络四类分别提示，并明确是否可重试；课堂现场不被中断，课后可在测试仓库补交。</div>
+    </section>
+  </div>
+
+  <script src="js/05-实施成果-privacy.js"></script>
+  <script src="js/05-实施成果-roster-validation.js"></script>
+  <script src="js/05-实施成果-stats-enhancer.js"></script>
+  <script src="js/05-实施成果-archive-exporter.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      var CF = window.CFEnhance;
+      if (!CF) {
+        document.getElementById("bootAlert").style.display = "block";
+        return;
+      }
+
+      var state = { parsed: null, rosterResult: null, stats: null, csv: "", answers: [], session: null, archive: [] };
+      function byId(id) { return document.getElementById(id); }
+      function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+      function setKpi() {
+        byId("kpiRoster").textContent = state.rosterResult ? state.rosterResult.accepted.length : 0;
+        byId("kpiAnswers").textContent = state.stats ? state.stats.total : 0;
+        byId("kpiRate").textContent = (state.stats && state.stats.correctRate !== null && state.stats.correctRate !== undefined)
+          ? state.stats.correctRate + "%" : "—";
+        byId("kpiArchive").textContent = state.archive ? state.archive.length : 0;
+      }
+
+      function renderRoster() {
+        var parsed = CF.parseRosterTextSafe(byId("rosterInput").value);
+        var mapping = CF.guessMapping(parsed);
+        var result = CF.validateRosterRows(parsed, mapping);
+        state.parsed = parsed;
+        state.mapping = mapping;
+        state.rosterResult = result;
+
+        byId("rosterSummary").textContent = CF.renderImportSummary(result);
+        byId("issueList").className = "result" + (result.issues.length ? " fail" : " ok");
+        byId("issueList").textContent = result.issues.length
+          ? result.issues.map(function (issue) {
+              return "第 " + issue.line + " 行 [" + issue.level + "] " + issue.reason +
+                (issue.value ? "：" + issue.value : "") +
+                (issue.relatedLine ? "（重复自第 " + issue.relatedLine + " 行）" : "");
+            }).join("\n")
+          : "未发现问题。";
+
+        var tbody = byId("rosterRows");
+        tbody.textContent = "";
+        var issueByLine = {};
+        result.issues.forEach(function (issue) {
+          if (!issueByLine[issue.line] || issue.level === "error") issueByLine[issue.line] = issue;
+        });
+        (state.parsed.rows || []).forEach(function (row, index) {
+          var line = state.parsed.hasHeader ? index + 2 : index + 1;
+          var issue = issueByLine[line];
+          var tr = document.createElement("tr");
+          if (issue) tr.className = issue.level === "error" ? "row-error" : "row-warning";
+          var sidIdx = (state.mapping && state.mapping.学号 !== undefined) ? state.mapping.学号 : 0;
+          var nameIdx = (state.mapping && state.mapping.姓名 !== undefined) ? state.mapping.姓名 : 1;
+          var majorIdx = (state.mapping && state.mapping.专业 !== undefined) ? state.mapping.专业 : 2;
+          var status = issue ? ("【" + issue.level + "】" + issue.reason) : "通过";
+          [line, row[sidIdx], row[nameIdx], row[majorIdx], status].forEach(function (value) {
+            var td = document.createElement("td");
+            td.textContent = value == null ? "" : value;
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+        setKpi();
+      }
+
+      function renderChart(stats) {
+        var box = byId("statsChart");
+        box.textContent = "";
+        if (!stats || !stats.total) return;
+        var correct = parseInt(byId("correctIndex").value, 10);
+        ["A", "B", "C", "D"].forEach(function (label, i) {
+          var row = document.createElement("div");
+          row.className = "dist-row";
+          var pct = stats.ratios[i];
+          row.innerHTML = '<span class="dist-label">' + label + '</span>' +
+            '<div class="dist-track"><div class="dist-fill' + (i === correct ? " correct" : "") + '" style="width:' + pct + '%"></div></div>' +
+            '<span class="dist-val">' + stats.counts[i] + ' 人 · ' + pct + '%</span>';
+          box.appendChild(row);
+        });
+      }
+
+      function runStats() {
+        var rows;
+        try { rows = JSON.parse(byId("answersInput").value); }
+        catch (error) { byId("statsResult").textContent = "答卷 JSON 解析失败：" + error.message; return; }
+
+        var deduped = CF.dedupeAnswers(rows, "display_name");
+        var meta = { question_id: 101, correct_index: parseInt(byId("correctIndex").value, 10) };
+        var stats = CF.computeStats(deduped.uniqueRows, meta);
+
+        state.stats = stats;
+        state.answers = deduped.uniqueRows;
+        state.csv = CF.exportStatsCsv(stats);
+
+        byId("statsResult").className = "result" + (stats.empty ? " fail" : " ok");
+        byId("statsResult").textContent =
+          "原始答卷 " + rows.length + " 条 / 有效作答 " + stats.total + " 条 / 重复拦截 " + deduped.duplicates.length + " 条\n" +
+          (stats.empty
+            ? "空状态：暂无作答数据。"
+            : "正确率：" + stats.correctRate + "%" + (stats.suggestions.length ? "\n" + stats.suggestions.join("\n") : ""));
+        renderChart(stats);
+        setKpi();
+      }
+
+      function buildArchive() {
+        if (!state.rosterResult) renderRoster();
+        if (!state.stats) runStats();
+        var session = CF.createSessionManifest("ISAD", "", 1);
+        var bundle = CF.buildArchiveBundle(session, {
+          privacy_mode: byId("privacyMode").value,
+          roster: state.rosterResult.accepted,
+          attendance: state.rosterResult.accepted.slice(0, 1).map(function (student) {
+            return { student_id: student.学号, status: "正常", remark: "演示标记" };
+          }),
+          danmaku: [],
+          questions: [{ id: 101, question_id: 101, stem: "演示题目", correct_index: parseInt(byId("correctIndex").value, 10) }],
+          answers: state.answers,
+          stats: [state.csv]
+        });
+        state.session = session;
+        state.archive = bundle;
+        byId("archiveResult").className = "result ok";
+        byId("archiveResult").textContent =
+          "会话：" + session.session_id + "\n" +
+          bundle.map(function (file) { return file.path + "（" + file.content.length + " 字符）"; }).join("\n") +
+          "\n说明：归档文件中不含 PAT；学号按所选模式脱敏。";
+        setKpi();
+      }
+
+      function downloadArchive() {
+        if (!state.archive.length) buildArchive();
+        state.archive.forEach(function (file, index) {
+          setTimeout(function () { CF.downloadText(file.path.split("/").pop(), file.content, file.mime); }, index * 200);
+        });
+      }
+
+      function simulateFailure(status) {
+        var error = status === "network" ? { message: "Failed to fetch" } : { status: status, message: "模拟错误" };
+        var result = CF.handleArchiveFailure(error);
+        byId("failureResult").className = "result fail";
+        byId("failureResult").textContent = "类别：" + result.category + "\n提示：" + result.message + "\n可重试：" + (result.retryable ? "是" : "否");
+      }
+
+      byId("checkRosterBtn").addEventListener("click", renderRoster);
+      byId("runStatsBtn").addEventListener("click", runStats);
+      byId("csvBtn").addEventListener("click", function () {
+        if (!state.csv) runStats();
+        if (!state.csv) return;
+        CF.downloadText("stats-" + (state.session ? state.session.session_id : "draft") + ".csv", state.csv, "text/csv;charset=utf-8");
+      });
+      byId("emptyBtn").addEventListener("click", function () { byId("answersInput").value = "[]"; runStats(); });
+      byId("buildArchiveBtn").addEventListener("click", buildArchive);
+      byId("downloadBtn").addEventListener("click", downloadArchive);
+      Array.prototype.forEach.call(document.querySelectorAll(".failure-btn"), function (button) {
+        button.addEventListener("click", function () { simulateFailure(button.getAttribute("data-status")); });
+      });
+
+      var steps = [
+        { id: "sec1", run: renderRoster, note: "步骤 1／4 · 名单导入健壮性：系统逐行校验，重复学号和非法格式被识别，缺省专业自动补全，并给出成功/跳过汇总。" },
+        { id: "sec2", run: runStats, note: "步骤 2／4 · 答题统计增强：同一学生对同一题的重复作答被拦截，只计首次；分布条与正确率直观呈现，可导出 CSV。" },
+        { id: "sec3", run: buildArchive, note: "步骤 3／4 · 课堂数据入仓：六类数据以 JSON/CSV 文本按会话归档，学号脱敏、文件不含 PAT，可提交测试仓库追溯。" },
+        { id: "sec4", run: function () { simulateFailure("401"); }, note: "步骤 4／4 · 失败降级：提交失败按 401/409/429/网络分类提示并标注可重试性，课堂现场不中断。" }
+      ];
+      var demoRunning = false;
+      byId("demoBtn").addEventListener("click", async function () {
+        if (demoRunning) return;
+        demoRunning = true;
+        var btn = byId("demoBtn");
+        btn.disabled = true;
+        for (var i = 0; i < steps.length; i++) {
+          Array.prototype.forEach.call(document.querySelectorAll("section.card"), function (s) { s.classList.remove("spotlight"); });
+          var sec = byId(steps[i].id);
+          sec.classList.add("spotlight");
+          sec.scrollIntoView({ behavior: "smooth", block: "center" });
+          byId("progressText").textContent = "正在演示 步骤 " + (i + 1) + " / " + steps.length;
+          byId("progressFill").style.width = ((i + 1) / steps.length * 100) + "%";
+          byId("narration").textContent = steps[i].note;
+          steps[i].run();
+          await sleep(2000);
+        }
+        byId("sec4").classList.remove("spotlight");
+        byId("progressText").textContent = "演示完成 · 4 / 4";
+        byId("narration").textContent = "演示完成。四项能力均已现场跑通：名单健壮性、统计去重、数据入仓、失败降级。可回到顶部重新演示或逐项点击。";
+        btn.disabled = false;
+        demoRunning = false;
+      });
+
+      renderRoster();
+      runStats();
+      setKpi();
+    })();
+  </script>
+</body>
+</html>
