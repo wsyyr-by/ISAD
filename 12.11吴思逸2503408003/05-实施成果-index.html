@@ -1,0 +1,1337 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClassFlow 教师端 · 课堂数据仓与公平考核</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --brand: #4338ca; --brand-2: #4f46e5; --brand-soft: #eef2ff;
+      --nav: #1e1b4b; --ink: #1f2937; --muted: #6b7280; --line: #e5e7eb;
+      --bg: #f5f6fa; --card: #fff;
+      --ok: #059669; --ok-bg: #ecfdf5;
+      --warn: #b45309; --warn-bg: #fffbeb;
+      --err: #dc2626; --err-bg: #fef2f2;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Microsoft YaHei", Arial, sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.55; }
+    button, input, select, textarea { font-family: inherit; }
+    button { cursor: pointer; border: 0; border-radius: 8px; padding: 8px 15px; font-size: 13px; background: var(--brand-2); color: #fff; min-height: 36px; }
+    button:hover { filter: brightness(.94); }
+    button.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+    button.ghost:hover { background: #f9fafb; }
+    button.sm { min-height: 30px; padding: 4px 10px; font-size: 12px; }
+    button:disabled { opacity: .55; cursor: default; }
+    input, select, textarea { border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; background: #fff; font-size: 13px; min-height: 36px; }
+    textarea { resize: vertical; line-height: 1.5; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid #c7d2fe; border-color: var(--brand-2); }
+    .pill { display: inline-block; font-size: 11px; padding: 3px 9px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); }
+    .pill.ok { background: var(--ok-bg); color: var(--ok); }
+    .pill.err { background: var(--err-bg); color: var(--err); }
+    .pill.warn { background: var(--warn-bg); color: var(--warn); }
+    .muted { color: var(--muted); font-size: 12px; }
+
+    .topbar { height: 58px; background: var(--nav); color: #fff; display: flex; align-items: center; gap: 12px; padding: 0 20px; }
+    .logo { width: 32px; height: 32px; border-radius: 8px; background: var(--brand-2); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; }
+    .topbar .title { font-size: 15px; font-weight: 600; }
+    .topbar .sub { font-size: 11px; opacity: .7; }
+    .topbar .spacer { flex: 1; }
+    .topbar .meta { font-size: 12px; opacity: .85; }
+    .topbar .code { border: 1px solid rgba(255,255,255,.3); border-radius: 6px; padding: 4px 10px; font-size: 12px; }
+    .topbar .demo-btn { background: #6366f1; }
+    .topbar .home-btn { background: rgba(255,255,255,.14); color: #fff; }
+    .topbar .home-btn:hover { background: rgba(255,255,255,.24); }
+
+    .shell { display: flex; min-height: calc(100vh - 58px); }
+    .shell.entry-mode .sidebar { display: none; }
+    .shell.entry-mode .classroom-tabs { display: none; }
+    .classroom-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .classroom-tabs .tab { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 7px 12px; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+    .classroom-tabs .tab:hover { border-color: var(--brand-2); }
+    .classroom-tabs .tab.active { border-color: var(--brand-2); background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+    .entry-wrap { max-width: 760px; margin: 0 auto; padding: 26px 0 40px; }
+    .entry-hero { text-align: center; margin-bottom: 20px; }
+    .entry-hero h2 { margin: 0 0 6px; font-size: 22px; }
+    .entry-hero p { margin: 0; color: var(--muted); font-size: 13px; }
+    .sidebar { width: 206px; flex: 0 0 206px; background: #fff; border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; }
+    .nav-label { font-size: 11px; color: var(--muted); padding: 0 10px 8px; }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; color: #374151; font-size: 13px; cursor: pointer; margin-bottom: 3px; }
+    .nav-item:hover { background: #f3f4f6; }
+    .nav-item.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+    .nav-item .ic { width: 18px; text-align: center; opacity: .8; }
+    .side-note { margin-top: auto; border-top: 1px solid var(--line); padding: 12px 10px 0; font-size: 12px; color: var(--muted); }
+    .side-note b { color: var(--brand); display: block; margin-bottom: 4px; }
+    .side-note p { margin: 0; line-height: 1.5; }
+
+    .main { flex: 1; min-width: 0; padding: 20px 24px 48px; max-width: 1140px; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    .page-head h2 { margin: 0; font-size: 19px; font-weight: 600; }
+    .page-head .desc { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 14px; }
+    .card h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .card h3 .spacer { flex: 1; }
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 14px; }
+    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+    .kpi .label { font-size: 12px; color: var(--muted); }
+    .kpi .value { font-size: 26px; font-weight: 600; color: var(--brand); line-height: 1.3; }
+    .kpi .hint { font-size: 11px; color: var(--muted); }
+
+    .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .row + .row { margin-top: 10px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; color: var(--muted); }
+    .field input, .field select, .field textarea { width: 100%; }
+    .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+    .opt-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+    .panel { display: none; background: #f8fafc; border: 1px dashed #c7d2fe; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+    .panel.open { display: block; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 8px 9px; text-align: left; vertical-align: middle; }
+    th { background: #f9fafb; color: var(--muted); font-weight: 600; font-size: 12px; }
+    tr.row-error { background: var(--err-bg); color: #991b1b; }
+    tr.row-warning { background: var(--warn-bg); color: #92400e; }
+    tr.row-muted { color: #9ca3af; }
+    select.status { min-height: 30px; padding: 3px 7px; font-size: 12px; }
+    input.remark { min-height: 30px; padding: 3px 8px; font-size: 12px; width: 100px; }
+    input.cell-input { min-height: 30px; padding: 3px 7px; font-size: 12px; width: 110px; border: 1px solid transparent; background: transparent; border-radius: 5px; color: inherit; }
+    input.cell-input:hover, input.cell-input:focus { border-color: var(--brand-2); background: #fff; outline: none; }
+    tr.row-error input.cell-input { border-color: #fca5a5; background: #fff; }
+    tr.row-warning input.cell-input { border-color: #fcd34d; background: #fff; }
+    select:disabled { opacity: .55; cursor: not-allowed; }
+    .row-reason { font-size: 11px; line-height: 1.4; max-width: 220px; }
+    .row-del { border: none; background: transparent; color: #ef4444; font-size: 12px; cursor: pointer; padding: 2px 4px; }
+    .row-del:hover { text-decoration: underline; }
+
+    .notice { border-radius: 8px; padding: 10px 13px; font-size: 13px; margin-bottom: 12px; white-space: pre-wrap; }
+    .notice.ok { background: var(--ok-bg); border: 1px solid #a7f3d0; color: #065f46; }
+    .notice.err { background: var(--err-bg); border: 1px solid #fecaca; color: #991b1b; }
+    .notice.info { background: var(--brand-soft); border: 1px solid #c7d2fe; color: #3730a3; }
+    .notice.warn { background: var(--warn-bg); border: 1px solid #fde68a; color: #92400e; }
+
+    .question { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+    .question .stem { font-weight: 600; margin-bottom: 10px; }
+    .options { display: grid; gap: 7px; }
+    .option { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 7px 10px; border-radius: 7px; background: #fff; border: 1px solid var(--line); }
+    .option .key { width: 22px; height: 22px; border-radius: 6px; background: #eef2ff; color: var(--brand); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px; flex: 0 0 22px; }
+    .option.right { border-color: #a7f3d0; background: var(--ok-bg); }
+    .option.right .key { background: var(--ok); color: #fff; }
+    .dist { display: grid; gap: 8px; margin-top: 10px; }
+    .dist-row { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+    .dist-label { width: 18px; font-weight: 600; }
+    .dist-track { flex: 1; height: 14px; border-radius: 4px; background: #eef2f7; overflow: hidden; }
+    .dist-fill { height: 100%; background: #818cf8; border-radius: 4px; }
+    .dist-fill.correct { background: var(--ok); }
+    .dist-val { width: 100px; text-align: right; color: var(--muted); }
+
+    .file-list { display: grid; gap: 8px; }
+    .file-item { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .file-item.q-active { border-color: var(--brand-2); background: var(--brand-soft); }
+    .file-item.q-click { cursor: pointer; }
+    .file-item.q-click:hover { border-color: var(--brand-2); }
+    .file-item .path { font-family: Consolas, Monaco, monospace; font-size: 12px; flex: 1; word-break: break-all; }
+    .fail-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+    .fail-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; background: #fff; }
+    .fail-card:hover { border-color: var(--brand-2); }
+    .fail-card .code { font-weight: 600; color: var(--err); font-size: 13px; }
+    .fail-card .name { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .boot-alert { display: none; background: var(--err-bg); color: var(--err); border: 1px solid #fecaca; border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; font-size: 13px; }
+    .spotlight { border-color: var(--brand-2) !important; box-shadow: 0 0 0 3px rgba(79,70,229,.14); }
+    @media (max-width: 860px) {
+      .shell { flex-direction: column; }
+      .sidebar { width: auto; flex: none; flex-direction: row; align-items: center; gap: 4px; overflow-x: auto; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .nav-label, .side-note { display: none; }
+      .nav-item { margin-bottom: 0; white-space: nowrap; padding: 8px 10px; }
+      .kpis, .fail-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .form-grid, .opt-grid { grid-template-columns: 1fr; }
+      .main { padding: 16px 14px 40px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">CF</div>
+    <div><div class="title">ClassFlow 教师端</div><div class="sub">课堂数据仓与公平考核增强</div></div>
+    <div class="spacer"></div>
+    <span class="meta" id="topbarMeta">未进入课堂</span>
+    <span class="code" id="topbarCode">课堂码 —</span>
+    <button id="homeBtn" class="home-btn">⇄ 切换课堂</button>
+    <button id="endClassBtn" class="home-btn" style="display:none">■ 结束本次课</button>
+    <button id="demoBtn" class="demo-btn">▶ 一键演示</button>
+  </header>
+
+  <div class="shell entry-mode" id="shell">
+    <aside class="sidebar">
+      <div class="nav-label">课堂工作台</div>
+      <div class="nav-item active" data-view="overview"><span class="ic">▦</span>课堂总览</div>
+      <div class="nav-item" data-view="roster"><span class="ic">☰</span>名单与签到</div>
+      <div class="nav-item" data-view="quiz"><span class="ic">◉</span>随堂测验</div>
+      <div class="nav-item" data-view="archive"><span class="ic">▣</span>数据归档</div>
+      <div class="nav-item" data-view="sync"><span class="ic">↻</span>同步状态</div>
+      <div class="side-note"><b>演示讲解</b><p id="narration">点击右上角「一键演示」，系统依次进入各功能页并执行；也可直接点左侧菜单逐项操作。</p></div>
+    </aside>
+
+    <main class="main">
+      <div id="bootAlert" class="boot-alert">未加载 js/ 目录下的四个模块。请通过本地服务打开：<b>python -m http.server 8000 --directory 05-实施成果</b>，再访问 http://localhost:8000。</div>
+      <div id="classroomTabs" class="classroom-tabs"></div>
+
+      <!-- 进入课堂 -->
+      <section class="view active" id="view-entry">
+        <div class="entry-wrap">
+          <div class="entry-hero">
+            <h2>进入课堂</h2>
+            <p>输入课堂码进入对应课堂。课堂长期存在，每周上一次课对应一次独立课次；切换或退出只暂停，显式「结束本次课」才归档</p>
+          </div>
+          <div class="card">
+            <h3>教师进入课堂</h3>
+            <div class="row">
+              <label class="muted" for="entryCode">课堂码：</label>
+              <input id="entryCode" style="width:180px" placeholder="如 847261">
+              <button id="entryBtn">进入课堂</button>
+              <span class="muted">演示环境使用本地课堂码，不写入线上生产云端</span>
+            </div>
+            <div id="entryNotice" class="notice info" style="margin-top:12px;margin-bottom:0">输入下方任一课堂码，或直接点击课堂卡片进入。默认一次只操作一个课堂；切换或退出只暂停当前课次，不生成归档；只有点「■ 结束本次课」才归档，下一周进入同一课堂开启新课次。</div>
+          </div>
+          <div class="card">
+            <h3>我的课堂 <span class="spacer"></span>
+              <label class="muted" style="font-size:12px;font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="allowMultiClass" style="min-height:auto;width:auto"> 允许同时打开多个课堂（演示模式）</label>
+              <button id="enterAllBtn" class="sm" disabled>进入全部课堂</button>
+              <span class="pill" id="entryCount">0 个课堂</span>
+            </h3>
+            <div class="file-list" id="entryClassList"></div>
+          </div>
+          <div class="card">
+            <h3>历史课次与归档 <span class="spacer"></span><span class="pill" id="historyCount">0 次课</span></h3>
+            <div class="file-list" id="sessionHistoryList"></div>
+          </div>
+          <div class="card">
+            <h3>新建课堂</h3>
+            <div class="row">
+              <label class="muted" for="newClassCode">课堂码：</label>
+              <input id="newClassCode" style="width:130px" placeholder="6 位数字">
+              <label class="muted" for="newClassName">课程与节次：</label>
+              <input id="newClassName" style="width:280px" placeholder="如 信息资源管理 · 周二第 3–4 节">
+              <button id="createClassBtn">创建并进入</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 课堂总览 -->
+      <section class="view" id="view-overview">
+        <div class="page-head">
+          <div><h2>课堂总览</h2><div class="desc" id="overviewDesc">会话 ISAD-20261218-001 · 课堂进行中</div></div>
+          <span class="pill ok">数据已本地就绪</span>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><div class="label">有效名单</div><div class="value" id="kpiRoster">0</div><div class="hint">行级校验通过</div></div>
+          <div class="kpi"><div class="label">已签到</div><div class="value" id="kpiPresent">0</div><div class="hint">状态为「正常」</div></div>
+          <div class="kpi"><div class="label">有效作答</div><div class="value" id="kpiAnswers">0</div><div class="hint">去重后计入</div></div>
+          <div class="kpi"><div class="label">本题正确率</div><div class="value" id="kpiRate">—</div><div class="hint">按正确答案计算</div></div>
+        </div>
+        <div class="card">
+          <h3>快速开始 <span class="spacer"></span><span class="pill">教师视角</span></h3>
+          <div class="row">
+            <button data-go="roster">① 导入或新增名单、逐个签到</button>
+            <button data-go="quiz" class="ghost">② 出题、录入作答、看统计</button>
+            <button data-go="archive" class="ghost">③ 生成课堂归档</button>
+          </div>
+          <div class="muted" style="margin-top:12px">所有数据在本页面内操作，不修改线上生产云端；归档以文本形式导出，可提交到测试仓库。</div>
+        </div>
+      </section>
+
+      <!-- 名单与签到 -->
+      <section class="view" id="view-roster">
+        <div class="page-head">
+          <div><h2>名单与签到</h2><div class="desc">逐个新增或一键导入名单；在表格中逐人修改签到状态与备注</div></div>
+          <div class="row">
+            <button id="toggleAddBtn">＋ 新增一个学生</button>
+            <button id="toggleImportBtn" class="ghost">一键导入名单</button>
+          </div>
+        </div>
+
+        <div class="panel" id="addPanel">
+          <h3 style="margin-bottom:10px">新增单个学生</h3>
+          <div class="form-grid">
+            <div class="field"><label>学号（8–12 位数字）</label><input id="newSid" placeholder="如 20231234567"></div>
+            <div class="field"><label>姓名</label><input id="newName" placeholder="如 张三"></div>
+            <div class="field"><label>专业（可留空，自动填「未填写」）</label><input id="newMajor" placeholder="如 信息资源管理"></div>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button id="addStudentBtn">添加到名单</button>
+            <button id="cancelAddBtn" class="ghost">取消</button>
+            <span class="muted">重复学号或非法学号会被标红，不会静默覆盖</span>
+          </div>
+        </div>
+
+        <div class="panel" id="importPanel">
+          <h3 style="margin-bottom:10px">一键导入名单</h3>
+          <div class="row">
+            <button id="pickFileBtn" class="ghost">选择本地名单文件（CSV / TXT / JSON）</button>
+            <input type="file" id="rosterFile" accept=".csv,.txt,.json" style="display:none">
+            <button id="fillSampleBtn" class="ghost">填入示例名单</button>
+            <span class="muted" id="fileName"></span>
+          </div>
+          <textarea id="rosterInput" rows="7" style="margin-top:10px" placeholder="每行一名学生，支持 Tab 分隔、逗号分隔或 JSON 数组"></textarea>
+          <div class="row" style="margin-top:10px">
+            <button id="importBtn">导入并校验</button>
+            <button id="cancelImportBtn" class="ghost">取消</button>
+            <span class="muted">导入后替换当前名单并逐行校验，异常行高亮并给出行号</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>课堂点名（可复现） <span class="spacer"></span><span class="pill" id="callBadge">未点名</span></h3>
+          <div class="row">
+            <label class="muted" for="callMode">点名范围：</label>
+            <select id="callMode" style="width:170px">
+              <option value="unused" selected>仅未点名（不重复）</option>
+              <option value="all">全班（可重复）</option>
+            </select>
+            <button id="resetCallBtn" class="ghost">开始新一轮</button>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <label class="muted" for="callSeed">随机种子：</label>
+            <input id="callSeed" style="width:150px" placeholder="留空则自动生成">
+            <button id="callBtn">开始点名</button>
+            <button id="markPassBtn" class="ghost" disabled>标记通过</button>
+            <button id="markFailBtn" class="ghost" disabled>标记未通过</button>
+            <span class="muted">默认只从尚未点名的学生中抽；相同种子 + 相同候选名单可复现同一结果</span>
+          </div>
+          <div id="callResult" class="notice info" style="margin-top:12px;margin-bottom:0">点击「开始点名」从有效名单中抽取一名学生，再用「标记通过」记录点名结果。</div>
+          <div id="callHistory" class="muted" style="margin-top:10px"></div>
+        </div>
+
+        <div class="card">
+          <h3>班级名单与签到 <span class="spacer"></span><span class="pill" id="rosterBadge">待导入</span></h3>
+          <div id="rosterNotice" class="notice info"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>行号</th><th>学号（可点改）</th><th>姓名（可点改）</th><th>专业（可点改）</th><th>签到状态</th><th>点名状态</th><th>校验结果</th><th>备注</th><th>操作</th></tr></thead>
+              <tbody id="rosterRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 随堂测验 -->
+      <section class="view" id="view-quiz">
+        <div class="page-head">
+          <div><h2>随堂测验</h2><div class="desc">自己出题、设置四个选项与正确答案；录入作答后查看统计与每个人选了什么</div></div>
+          <button id="csvBtn" class="ghost">导出统计 CSV</button>
+        </div>
+
+        <div class="card">
+          <h3>题目列表 <span class="spacer"></span><span class="muted">点击任一切换查看其作答与统计</span></h3>
+          <div id="questionList" class="file-list"></div>
+        </div>
+
+        <div class="card">
+          <h3>① 出题 <span class="spacer"></span><span class="pill" id="questionBadge">已发布 1 题</span></h3>
+          <div class="field"><label>题干</label><input id="qStem" placeholder="输入要发布的题目"></div>
+          <div class="opt-grid" style="margin-top:10px">
+            <div class="field"><label>选项 A</label><input id="optA"></div>
+            <div class="field"><label>选项 B</label><input id="optB"></div>
+            <div class="field"><label>选项 C</label><input id="optC"></div>
+            <div class="field"><label>选项 D</label><input id="optD"></div>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <label class="muted" for="correctIndex">正确答案：</label>
+            <select id="correctIndex"><option value="0">A</option><option value="1" selected>B</option><option value="2">C</option><option value="3">D</option></select>
+            <button id="publishBtn">新增题目</button>
+            <button id="updateBtn" class="ghost">更新当前题</button>
+            <span class="muted">「新增题目」保留已有题目与作答；「更新当前题」只清空本题作答，不影响其他题</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>② 当前题目 <span class="spacer"></span><span class="pill ok">学生可见</span></h3>
+          <div class="question">
+            <div class="stem" id="viewStem"></div>
+            <div class="options" id="viewOptions"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>③ 录入学生作答</h3>
+          <div class="row">
+            <label class="muted" for="answerStudent">选择学生：</label>
+            <select id="answerStudent" style="min-width:200px"></select>
+            <label class="muted" for="answerChoice">所选选项：</label>
+            <select id="answerChoice"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select>
+            <button id="submitAnswerBtn">提交作答</button>
+            <button id="sampleAnswersBtn" class="ghost">一键生成课堂作答（含重复提交）</button>
+            <button id="clearAnswersBtn" class="ghost">清空作答</button>
+          </div>
+          <div id="answerNotice" class="notice info" style="margin-top:12px;margin-bottom:0">同一学生对同一题只计首次有效作答；重复提交会被拦截并提示，不会抬高正确率。</div>
+        </div>
+
+        <div class="card">
+          <h3>④ 答题统计 <span class="spacer"></span><span class="pill" id="statsBadge"></span></h3>
+          <div class="muted" id="statsQuestionLine" style="margin-bottom:8px"></div>
+          <div id="statsNotice" class="notice ok"></div>
+          <div class="dist" id="statsChart"></div>
+        </div>
+
+        <div class="card">
+          <h3>⑤ 作答明细 <span class="spacer"></span><span class="muted" id="dupInfo"></span></h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>提交序号</th><th>学生</th><th>所选选项</th><th>选项内容</th><th>判定</th><th>是否计入统计</th></tr></thead>
+              <tbody id="answerRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 数据归档 -->
+      <section class="view" id="view-archive">
+        <div class="page-head">
+          <div><h2>数据归档</h2><div class="desc" id="sessionDesc">按会话生成文本归档，学号按所选模式脱敏</div></div>
+          <button id="downloadBtn">下载全部归档文件</button>
+        </div>
+        <div class="card">
+          <h3>归档设置</h3>
+          <div class="row">
+            <label for="privacyMode">学号脱敏模式：</label>
+            <select id="privacyMode">
+              <option value="hash" selected>学号哈希（推荐）</option>
+              <option value="last4">保留后四位</option>
+              <option value="alias">课堂假名</option>
+              <option value="raw">原值（仅内部）</option>
+            </select>
+            <button id="buildArchiveBtn">生成归档</button>
+            <span class="muted" id="archiveHint"></span>
+          </div>
+        </div>
+        <div class="card">
+          <h3>归档文件清单 <span class="spacer"></span><span class="pill" id="archiveBadge">0 个文件</span></h3>
+          <div id="archiveNotice" class="notice info">点击「生成归档」后显示本次会话的全部归档文件。</div>
+          <div class="file-list" id="fileList"></div>
+        </div>
+      </section>
+
+      <!-- 同步状态 -->
+      <section class="view" id="view-sync">
+        <div class="page-head">
+          <div><h2>同步状态与失败降级</h2><div class="desc">归档提交到测试仓库；失败时按错误类型给出可操作提示，课堂现场不中断</div></div>
+          <span class="pill ok">本地归档可用</span>
+        </div>
+        <div class="card">
+          <h3>提交本次归档</h3>
+          <div class="row">
+            <button id="syncBtn">提交归档到测试仓库</button>
+            <span class="muted">演示环境仅生成本地归档文件，不写入远端仓库</span>
+          </div>
+          <div id="syncNotice" class="notice info" style="margin-top:12px;margin-bottom:0">尚未提交。可点下方任一异常场景，查看系统给教师的降级提示。</div>
+        </div>
+        <div class="card">
+          <h3>归档失败降级提示 · 点击任一场景查看</h3>
+          <div class="fail-grid" id="failGrid">
+            <div class="fail-card" data-status="401"><div class="code">401 鉴权失效</div><div class="name">令牌过期或无效</div></div>
+            <div class="fail-card" data-status="409"><div class="code">409 版本冲突</div><div class="name">仓库文件已被改动</div></div>
+            <div class="fail-card" data-status="429"><div class="code">429 触发限流</div><div class="name">提交过于频繁</div></div>
+            <div class="fail-card" data-status="network"><div class="code">网络中断</div><div class="name">无法连接仓库</div></div>
+          </div>
+          <div id="failureResult" class="notice err" style="margin-top:12px;margin-bottom:0;display:none"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/05-实施成果-privacy.js"></script>
+  <script src="js/05-实施成果-roster-validation.js"></script>
+  <script src="js/05-实施成果-stats-enhancer.js"></script>
+  <script src="js/05-实施成果-archive-exporter.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      var CF = window.CFEnhance;
+      if (!CF) { document.getElementById("bootAlert").style.display = "block"; return; }
+
+      var STATUS = ["正常", "请假", "缺勤", "迟到", "早退", "其他"];
+      var CALL_STATUS = ["未点名", "通过", "未通过"];
+      var SAMPLE_ROSTER = "学号\t姓名\t专业\n20231234567\t张三\t信息资源管理\n20231234567\t张三\t信息资源管理\n12345\t李四\t档案学\n20239876543\t王五\t\n20237776655\t赵六\t图书馆学\n20231112223\t孙七\t信息资源管理\n20231112224\t周八\t档案学";
+      var state = {
+        rosterRows: [], issues: [], acceptedCount: 0,
+        questions: [], activeId: null, nextQuestionId: 101,
+        question: { stem: "", options: ["", "", "", ""], correct: 1 },
+        answers: [], deduped: [], stats: null, csv: "",
+        session: null, archive: [],
+        currentCall: null, callHistory: []
+      };
+      function currentQuestion() {
+        for (var i = 0; i < state.questions.length; i++) if (state.questions[i].id === state.activeId) return state.questions[i];
+        return null;
+      }
+      function syncCurrent() {
+        var q = currentQuestion();
+        if (!q) return;
+        state.question = q;
+        state.answers = q.answers;
+      }
+      function fillQuestionForm(q) {
+        byId("qStem").value = q.stem;
+        ["optA", "optB", "optC", "optD"].forEach(function (id, i) { byId(id).value = q.options[i] || ""; });
+        byId("correctIndex").value = String(q.correct);
+      }
+      function renderQuestionList() {
+        var box = byId("questionList");
+        box.textContent = "";
+        state.questions.forEach(function (q, i) {
+          var item = document.createElement("div");
+          item.className = "file-item q-click" + (q.id === state.activeId ? " q-active" : "");
+          item.innerHTML = "<span class='pill" + (q.id === state.activeId ? " ok" : "") + "'>第 " + (i + 1) + " 题</span>" +
+            "<span class='path'>" + esc(q.stem) + "</span>" +
+            "<span class='pill'>答案 " + "ABCD"[q.correct] + "</span>" +
+            "<span class='size muted'>" + q.answers.length + " 条作答</span>";
+          item.addEventListener("click", function () {
+            state.activeId = q.id;
+            syncCurrent();
+            fillQuestionForm(q);
+            renderQuestionList();
+            renderQuestion();
+            runStats();
+            byId("answerNotice").className = "notice info";
+            byId("answerNotice").textContent = "已切换到第 " + (i + 1) + " 题，下方统计与作答明细仅针对本题。";
+          });
+          box.appendChild(item);
+        });
+        byId("questionBadge").textContent = "已发布 " + state.questions.length + " 题";
+      }
+      function byId(id) { return document.getElementById(id); }
+      function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+      function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+
+      function switchView(name) {
+        Array.prototype.forEach.call(document.querySelectorAll(".view"), function (v) { v.classList.remove("active"); });
+        byId("view-" + name).classList.add("active");
+        Array.prototype.forEach.call(document.querySelectorAll(".nav-item"), function (n) {
+          n.classList.toggle("active", n.getAttribute("data-view") === name);
+        });
+      }
+      Array.prototype.forEach.call(document.querySelectorAll(".nav-item"), function (n) {
+        n.addEventListener("click", function () { switchView(n.getAttribute("data-view")); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll("[data-go]"), function (b) {
+        b.addEventListener("click", function () { switchView(b.getAttribute("data-go")); });
+      });
+
+      function setKpi() {
+        var present = {};
+        state.rosterRows.forEach(function (r) {
+          if (r.status === "正常" && /^\d{8,12}$/.test(r.学号)) present[r.学号] = true;
+        });
+        byId("kpiRoster").textContent = state.acceptedCount;
+        byId("kpiPresent").textContent = Object.keys(present).length;
+        byId("kpiAnswers").textContent = state.stats ? state.stats.total : 0;
+        byId("kpiRate").textContent = (state.stats && state.stats.correctRate !== null && state.stats.correctRate !== undefined) ? state.stats.correctRate + "%" : "—";
+      }
+
+      /* 名单：校验 + 签到表 */
+      function validateAndRenderRoster(noticeText) {
+        var tsv = "学号\t姓名\t专业\n" + state.rosterRows.map(function (r) {
+          return [r.学号, r.姓名, r.专业].join("\t");
+        }).join("\n");
+        var parsed = CF.parseRosterTextSafe(tsv);
+        var mapping = CF.guessMapping(parsed);
+        var result = CF.validateRosterRows(parsed, mapping);
+        state.issues = result.issues;
+        state.acceptedCount = result.accepted.length;
+
+        var errors = result.issues.filter(function (i) { return i.level === "error"; });
+        var warnings = result.issues.filter(function (i) { return i.level === "warning"; });
+        byId("rosterBadge").textContent = errors.length ? errors.length + " 条异常" : "校验通过";
+        byId("rosterBadge").className = "pill " + (errors.length ? "err" : "ok");
+        var byLine = {};
+        result.issues.forEach(function (i) { if (!byLine[i.line] || i.level === "error") byLine[i.line] = i; });
+        var badLines = Object.keys(byLine).filter(function (k) { return byLine[k].level === "error"; }).map(Number);
+        var msg = noticeText || ((errors.length || warnings.length)
+          ? CF.renderImportSummary(result) + "\n" + result.issues.map(function (i) {
+              return "第 " + i.line + " 行：" + i.reason + (i.relatedLine ? "（重复自第 " + i.relatedLine + " 行）" : "");
+            }).join("\n") + (errors.length ? "\n处理方式：直接点击表格中标红的学号 / 姓名 / 专业修改，或点该行「删除」；异常行不计入签到、点名与归档。" : "")
+          : "校验通过：" + CF.renderImportSummary(result));
+        byId("rosterNotice").className = "notice " + (errors.length ? "err" : "ok");
+        byId("rosterNotice").textContent = msg;
+
+        var tbody = byId("rosterRows");
+        tbody.textContent = "";
+        state.rosterRows.forEach(function (r, index) {
+          var line = index + 2;
+          var issue = byLine[line];
+          var isError = issue && issue.level === "error";
+          var tr = document.createElement("tr");
+          if (issue) tr.className = issue.level === "error" ? "row-error" : "row-warning";
+          tr.innerHTML =
+            "<td>" + line + "</td>" +
+            "<td><input class='cell-input' data-field='学号' data-row='" + index + "' value='" + esc(r.学号) + "'></td>" +
+            "<td><input class='cell-input' data-field='姓名' data-row='" + index + "' value='" + esc(r.姓名) + "'></td>" +
+            "<td><input class='cell-input' data-field='专业' data-row='" + index + "' value='" + esc(r.专业 || "") + "' placeholder='未填写'></td>" +
+            (isError
+              ? "<td><span class='muted'>待修正</span></td><td><span class='muted'>待修正</span></td>"
+              : "<td><select class='status' data-row='" + index + "'>" + STATUS.map(function (s) {
+                  return "<option value='" + s + "'" + (r.status === s ? " selected" : "") + ">" + s + "</option>";
+                }).join("") + "</select></td>" +
+                "<td><select class='call-status' data-row='" + index + "'>" + CALL_STATUS.map(function (s) {
+                  return "<option value='" + s + "'" + ((r.callStatus || "未点名") === s ? " selected" : "") + ">" + s + "</option>";
+                }).join("") + "</select></td>") +
+            "<td class='row-reason'>" + (issue ? esc(issue.reason) : "正常") + "</td>" +
+            "<td><input class='remark' data-row='" + index + "' value='" + esc(r.remark || "") + "' placeholder='备注'" + (isError ? " disabled" : "") + "></td>" +
+            "<td><button class='row-del' data-del='" + index + "'>删除</button></td>";
+          tbody.appendChild(tr);
+        });
+        state.badLines = badLines;
+        fillStudentSelect();
+        setKpi();
+      }
+
+      var ABSENT_STATUS = ["请假", "缺勤"];
+      function warnRoster(msg) {
+        byId("rosterNotice").className = "notice warn";
+        byId("rosterNotice").textContent = msg;
+      }
+      byId("rosterRows").addEventListener("change", function (e) {
+        var i = e.target.getAttribute("data-row");
+        if (i === null) return;
+        var row = state.rosterRows[+i];
+        if (!row) return;
+        if (e.target.classList.contains("cell-input")) {
+          var field = e.target.getAttribute("data-field");
+          row[field] = e.target.value.trim();
+          validateAndRenderRoster("已修改第 " + (+i + 2) + " 行的" + field + "，并重新校验全班名单。");
+          return;
+        }
+        if (e.target.classList.contains("status")) {
+          row.status = e.target.value;
+          if (ABSENT_STATUS.indexOf(row.status) >= 0 && row.callStatus === "通过") {
+            row.callStatus = "未点名";
+            validateAndRenderRoster(row.姓名 + "（" + row.学号 + "）签到改为「" + row.status + "」，点名「通过」与签到矛盾，已自动重置为「未点名」。");
+            return;
+          }
+        }
+        if (e.target.classList.contains("call-status")) {
+          row.callStatus = e.target.value;
+          if (row.callStatus === "通过" && ABSENT_STATUS.indexOf(row.status) >= 0) {
+            var oldStatus = row.status;
+            row.status = "正常";
+            validateAndRenderRoster(row.姓名 + "（" + row.学号 + "）点名标记「通过」，原签到「" + oldStatus + "」与点名矛盾，已自动改为「正常」。");
+            return;
+          }
+          renderCallBadge();
+        }
+        if (e.target.classList.contains("remark")) row.remark = e.target.value;
+        setKpi();
+      });
+      byId("rosterRows").addEventListener("click", function (e) {
+        var del = e.target.getAttribute("data-del");
+        if (del === null) return;
+        var removed = state.rosterRows.splice(+del, 1)[0];
+        validateAndRenderRoster("已删除第 " + (+del + 2) + " 行" + (removed ? "（" + removed.姓名 + "）" : "") + "，并重新校验全班名单。");
+      });
+
+      function parseRosterInput(text) {
+        var t = text.trim();
+        if (!t) return [];
+        if (t[0] === "[") {
+          var arr = JSON.parse(t);
+          return arr.map(function (o) { return { 学号: o.学号 || o.student_id || "", 姓名: o.姓名 || o.name || "", 专业: o.专业 || o.major || "" }; });
+        }
+        var lines = t.split(/\r?\n/).filter(function (l) { return l.trim(); });
+        if (/学号|student_id/i.test(lines[0]) && /姓名|name/i.test(lines[0])) lines.shift();
+        return lines.map(function (l) {
+          var cols = l.indexOf("\t") >= 0 ? l.split("\t") : l.split(",");
+          return { 学号: (cols[0] || "").trim(), 姓名: (cols[1] || "").trim(), 专业: (cols[2] || "").trim() };
+        });
+      }
+      function withStatus(rows) {
+        return rows.map(function (r) { return { 学号: r.学号, 姓名: r.姓名, 专业: r.专业, status: "正常", callStatus: "未点名", remark: "" }; });
+      }
+
+      byId("toggleAddBtn").addEventListener("click", function () { byId("addPanel").classList.toggle("open"); byId("importPanel").classList.remove("open"); });
+      byId("toggleImportBtn").addEventListener("click", function () { byId("importPanel").classList.toggle("open"); byId("addPanel").classList.remove("open"); });
+      byId("cancelAddBtn").addEventListener("click", function () { byId("addPanel").classList.remove("open"); });
+      byId("cancelImportBtn").addEventListener("click", function () { byId("importPanel").classList.remove("open"); });
+      byId("addStudentBtn").addEventListener("click", function () {
+        var sid = byId("newSid").value.trim(), name = byId("newName").value.trim(), major = byId("newMajor").value.trim();
+        if (!sid || !name) { validateAndRenderRoster("请先填写学号和姓名。"); return; }
+        state.rosterRows.push({ 学号: sid, 姓名: name, 专业: major || "未填写", status: "正常", callStatus: "未点名", remark: "" });
+        byId("newSid").value = ""; byId("newName").value = ""; byId("newMajor").value = "";
+        byId("addPanel").classList.remove("open");
+        validateAndRenderRoster("已新增 " + name + "，并重新校验全班名单。" + (!/^\d{8,12}$/.test(sid) ? " 学号格式不为 8–12 位数字，请在下方表格直接点该行学号修改或删除。" : ""));
+      });
+      byId("fillSampleBtn").addEventListener("click", function () { byId("rosterInput").value = SAMPLE_ROSTER; byId("fileName").textContent = "已填入示例名单"; });
+      byId("pickFileBtn").addEventListener("click", function () { byId("rosterFile").click(); });
+      byId("rosterFile").addEventListener("change", function (e) {
+        var f = e.target.files[0];
+        if (!f) return;
+        byId("fileName").textContent = "已选择：" + f.name;
+        var reader = new FileReader();
+        reader.onload = function () { byId("rosterInput").value = reader.result; };
+        reader.readAsText(f, "utf-8");
+      });
+      byId("importBtn").addEventListener("click", function () {
+        try {
+          var rows = parseRosterInput(byId("rosterInput").value);
+          state.rosterRows = withStatus(rows);
+          byId("importPanel").classList.remove("open");
+          validateAndRenderRoster();
+          byId("rosterNotice").textContent = "已导入 " + rows.length + " 行。" + byId("rosterNotice").textContent;
+        } catch (err) {
+          validateAndRenderRoster("导入失败：" + err.message);
+        }
+      });
+
+      /* 出题与作答 */
+      function fillStudentSelect() {
+        var sel = byId("answerStudent");
+        var prev = sel.value;
+        sel.textContent = "";
+        var seen = {};
+        state.rosterRows.forEach(function (r) {
+          if (!r.学号 || seen[r.学号]) return;
+          seen[r.学号] = true;
+          var opt = document.createElement("option");
+          opt.value = r.学号;
+          opt.textContent = r.姓名 + "（" + r.学号 + "）";
+          sel.appendChild(opt);
+        });
+        if (prev && seen[prev]) sel.value = prev;
+      }
+      function renderQuestion() {
+        var q = state.question;
+        byId("viewStem").textContent = q.stem || "尚未发布题目";
+        var box = byId("viewOptions");
+        box.textContent = "";
+        q.options.forEach(function (text, i) {
+          var div = document.createElement("div");
+          div.className = "option" + (i === q.correct ? " right" : "");
+          div.innerHTML = "<span class='key'>" + "ABCD"[i] + "</span><span>" + esc(text || "（未填写）") + (i === q.correct ? "　✓ 正确答案" : "") + "</span>";
+          box.appendChild(div);
+        });
+      }
+      function readQuestionForm() {
+        var stem = byId("qStem").value.trim();
+        var options = ["optA", "optB", "optC", "optD"].map(function (id) { return byId(id).value.trim(); });
+        if (!stem || options.some(function (o) { return !o; })) {
+          byId("answerNotice").className = "notice err";
+          byId("answerNotice").textContent = "保存失败：题干和 A/B/C/D 四个选项都要填写。";
+          return null;
+        }
+        return { stem: stem, options: options, correct: parseInt(byId("correctIndex").value, 10) };
+      }
+      byId("publishBtn").addEventListener("click", function () {
+        var form = readQuestionForm();
+        if (!form) return;
+        var q = { id: state.nextQuestionId++, stem: form.stem, options: form.options, correct: form.correct, answers: [] };
+        state.questions.push(q);
+        state.activeId = q.id;
+        syncCurrent();
+        renderQuestionList(); renderQuestion(); runStats();
+        byId("answerNotice").className = "notice ok";
+        byId("answerNotice").textContent = "已新增第 " + state.questions.length + " 题并切换为当前题，之前各题的选项、答案与作答均完整保留。正确答案：" + "ABCD"[q.correct];
+      });
+      byId("updateBtn").addEventListener("click", function () {
+        var form = readQuestionForm();
+        if (!form) return;
+        var q = currentQuestion();
+        if (!q) return;
+        if (q.answers.length && !window.confirm("修改当前题会清空本题已有的 " + q.answers.length + " 条作答，其他题目不受影响。是否继续？")) return;
+        q.stem = form.stem; q.options = form.options; q.correct = form.correct; q.answers = [];
+        syncCurrent();
+        renderQuestionList(); renderQuestion(); runStats();
+        byId("answerNotice").className = "notice ok";
+        byId("answerNotice").textContent = "已更新当前题，本题作答已清空；其他题目未受影响。";
+      });
+      function submitAnswer(sid, choice) {
+        var q = state.question;
+        var isDup = state.answers.some(function (a) { return a.display_name === sid; });
+        state.answers.push({ id: state.answers.length + 1, question_id: state.question.id, display_name: sid, choice: choice });
+        runStats();
+        var name = studentName(sid);
+        if (isDup) {
+          byId("answerNotice").className = "notice warn";
+          byId("answerNotice").textContent = name + " 已提交过本题，此次重复作答已拦截，统计仍只计首次。";
+        } else {
+          byId("answerNotice").className = "notice ok";
+          byId("answerNotice").textContent = "已记录 " + name + " 的作答：" + "ABCD"[choice] + "（" + q.options[choice] + "）";
+        }
+      }
+      function studentName(sid) {
+        for (var i = 0; i < state.rosterRows.length; i++) if (state.rosterRows[i].学号 === sid) return state.rosterRows[i].姓名;
+        return sid;
+      }
+      byId("submitAnswerBtn").addEventListener("click", function () {
+        submitAnswer(byId("answerStudent").value, parseInt(byId("answerChoice").value, 10));
+      });
+      byId("sampleAnswersBtn").addEventListener("click", function () {
+        var ids = [];
+        state.rosterRows.forEach(function (r) { if (r.学号 && ids.indexOf(r.学号) < 0 && /^\d{8,12}$/.test(r.学号)) ids.push(r.学号); });
+        if (!ids.length) { byId("answerNotice").className = "notice err"; byId("answerNotice").textContent = "请先导入有效名单。"; return; }
+        state.answers = currentQuestion().answers = [];
+        var choices = [0, 1, 1, 1, 0];
+        ids.slice(0, 5).forEach(function (sid, i) { state.answers.push({ id: state.answers.length + 1, question_id: state.question.id, display_name: sid, choice: choices[i] % 4 }); });
+        if (ids.length >= 2) state.answers.push({ id: state.answers.length + 1, question_id: state.question.id, display_name: ids[1], choice: 0 });
+        runStats();
+        byId("answerNotice").className = "notice ok";
+        byId("answerNotice").textContent = "已生成 " + state.answers.length + " 条课堂作答（含 1 条重复提交），可查看统计与明细。";
+      });
+      byId("clearAnswersBtn").addEventListener("click", function () {
+        state.answers = currentQuestion().answers = []; runStats();
+        byId("answerNotice").className = "notice info";
+        byId("answerNotice").textContent = "已清空作答，当前为空状态。";
+      });
+
+      function runStats() {
+        var deduped = CF.dedupeAnswers(state.answers, "display_name");
+        var meta = { question_id: state.question.id, correct_index: state.question.correct };
+        var stats = CF.computeStats(deduped.uniqueRows, meta);
+        state.deduped = deduped.uniqueRows; state.stats = stats; state.csv = CF.exportStatsCsv(stats);
+
+        byId("statsBadge").textContent = stats.empty ? "空状态" : "正确率 " + stats.correctRate + "%";
+        byId("statsBadge").className = "pill " + (stats.empty ? "warn" : "ok");
+        byId("statsQuestionLine").textContent = "题目：" + (state.question.stem || "未发布") + "　|　正确答案：" + "ABCD"[state.question.correct] + "（" + (state.question.options[state.question.correct] || "") + "）";
+        byId("statsNotice").className = "notice " + (stats.empty ? "err" : "ok");
+        byId("statsNotice").textContent = stats.empty
+          ? "空状态：暂无有效作答，可在上方录入或一键生成课堂作答。"
+          : "有效作答 " + stats.total + " 条" + (deduped.duplicates.length ? "，拦截重复提交 " + deduped.duplicates.length + " 条" : "") +
+            (stats.suggestions.length ? "\n" + stats.suggestions.join("\n") : "");
+
+        var chart = byId("statsChart");
+        chart.textContent = "";
+        if (stats.total) {
+          ["A", "B", "C", "D"].forEach(function (label, i) {
+            var row = document.createElement("div");
+            row.className = "dist-row";
+            row.innerHTML = "<span class='dist-label'>" + label + "</span>" +
+              "<div class='dist-track'><div class='dist-fill" + (i === state.question.correct ? " correct" : "") + "' style='width:" + stats.ratios[i] + "%'></div></div>" +
+              "<span class='dist-val'>" + stats.counts[i] + " 人 · " + stats.ratios[i] + "%</span>";
+            chart.appendChild(row);
+          });
+        }
+        renderAnswerRows(state.answers, deduped.uniqueRows);
+        renderQuestionList();
+        setKpi();
+      }
+      function renderAnswerRows(all, unique) {
+        var valid = {};
+        unique.forEach(function (r) { valid[r.id] = true; });
+        var tbody = byId("answerRows");
+        tbody.textContent = "";
+        all.forEach(function (r) {
+          var tr = document.createElement("tr");
+          var ok = valid[r.id];
+          if (!ok) tr.className = "row-muted";
+          var isRight = r.choice === state.question.correct;
+          tr.innerHTML = "<td>" + r.id + "</td><td>" + esc(studentName(r.display_name)) + "（" + esc(r.display_name) + "）</td>" +
+            "<td>" + "ABCD"[r.choice] + "</td><td>" + esc(state.question.options[r.choice] || "") + "</td>" +
+            "<td>" + (ok ? (isRight ? "<span class='pill ok'>正确</span>" : "<span class='pill err'>错误</span>") : "—") + "</td>" +
+            "<td>" + (ok ? "计入" : "重复提交，未计入") + "</td>";
+          tbody.appendChild(tr);
+        });
+        byId("dupInfo").textContent = "原始 " + all.length + " 条 / 有效 " + unique.length + " 条 / 拦截 " + (all.length - unique.length) + " 条";
+      }
+      byId("csvBtn").addEventListener("click", function () {
+        if (!state.csv) runStats();
+        if (!state.csv) return;
+        CF.downloadText("stats-" + (state.session ? state.session.session_id : "draft") + ".csv", state.csv, "text/csv;charset=utf-8");
+      });
+
+      /* 随机点名（带种子，可复现） */
+      function hashSeed(text) {
+        var h = 2166136261 >>> 0;
+        for (var i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+        return h >>> 0;
+      }
+      function seededRandom(seed) {
+        var s = hashSeed(seed) || 1;
+        return function () { s = (Math.imul(1664525, s) + 1013904223) >>> 0; return s / 4294967296; };
+      }
+      function renderCallBadge() {
+        var passed = {};
+        state.rosterRows.forEach(function (r) {
+          if (r.callStatus === "通过" && /^\d{8,12}$/.test(r.学号)) passed[r.学号] = true;
+        });
+        var n = Object.keys(passed).length;
+        byId("callBadge").textContent = "已通过 " + n + " 人";
+        byId("callBadge").className = "pill " + (n ? "ok" : "");
+      }
+      function renderCallHistory() {
+        byId("callHistory").textContent = state.callHistory.length
+          ? "点名记录：" + state.callHistory.map(function (h) {
+              return h.name + "（" + h.sid + "）· 种子 " + h.seed + " · " + h.result;
+            }).join("；")
+          : "";
+      }
+      byId("callBtn").addEventListener("click", function () {
+        var mode = byId("callMode").value;
+        var pool = [];
+        state.rosterRows.forEach(function (r) {
+          if (!/^\d{8,12}$/.test(r.学号) || pool.indexOf(r.学号) >= 0) return;
+          if (mode === "unused" && r.callStatus && r.callStatus !== "未点名") return;
+          pool.push(r.学号);
+        });
+        if (!pool.length) {
+          byId("callResult").className = "notice err";
+          byId("callResult").textContent = mode === "unused"
+            ? "本轮所有有效学号都已点过，已避免重复点名。点「开始新一轮」重置点名状态，或切换为「全班（可重复）」。"
+            : "没有可用于点名的有效学号（需 8–12 位数字），请先导入名单。";
+          byId("markPassBtn").disabled = true;
+          byId("markFailBtn").disabled = true;
+          return;
+        }
+        var seed = byId("callSeed").value.trim() || ("ISAD-" + Date.now());
+        byId("callSeed").value = seed;
+        var index = Math.floor(seededRandom(seed)() * pool.length);
+        var sid = pool[index];
+        var student = state.rosterRows.filter(function (r) { return r.学号 === sid; })[0];
+        state.currentCall = { sid: sid, name: student.姓名, seed: seed };
+        byId("markPassBtn").disabled = false;
+        byId("markFailBtn").disabled = false;
+        byId("callResult").className = "notice info";
+        byId("callResult").textContent = "本次点名：" + student.姓名 + "（学号 " + sid + "）　种子：" + seed +
+          "\n候选池：" + pool.length + " 人（" + (mode === "unused" ? "未点过" : "全班") + "）" +
+          "\n点「标记通过」或「标记未通过」记录结果，也可直接在名单表的「点名状态」列修改。";
+      });
+      function markCall(result) {
+        if (!state.currentCall) return;
+        var sid = state.currentCall.sid;
+        var conflictNote = "";
+        state.rosterRows.forEach(function (r, idx) {
+          if (r.学号 !== sid || (state.badLines || []).indexOf(idx + 2) >= 0) return;
+          r.callStatus = result; r.callSeed = state.currentCall.seed;
+          if (result === "通过" && ABSENT_STATUS.indexOf(r.status) >= 0) {
+            conflictNote = "；原签到「" + r.status + "」与点名通过矛盾，已自动改为「正常」";
+            r.status = "正常";
+          }
+        });
+        state.callHistory.unshift({ sid: sid, name: state.currentCall.name, seed: state.currentCall.seed, result: result });
+        byId("callResult").className = "notice " + (result === "通过" ? "ok" : "err");
+        byId("callResult").textContent = state.currentCall.name + "（" + sid + "）点名结果：" + result +
+          "　种子：" + state.currentCall.seed + "（相同种子 + 相同候选池可复现）" + conflictNote;
+        validateAndRenderRoster();
+        renderCallBadge(); renderCallHistory();
+        byId("markPassBtn").disabled = true;
+        byId("markFailBtn").disabled = true;
+      }
+      byId("markPassBtn").addEventListener("click", function () { markCall("通过"); });
+      byId("markFailBtn").addEventListener("click", function () { markCall("未通过"); });
+      byId("resetCallBtn").addEventListener("click", function () {
+        state.rosterRows.forEach(function (r) { r.callStatus = "未点名"; r.callSeed = ""; });
+        state.callHistory = [];
+        state.currentCall = null;
+        byId("markPassBtn").disabled = true;
+        byId("markFailBtn").disabled = true;
+        byId("callResult").className = "notice info";
+        byId("callResult").textContent = "已开始新一轮点名，所有学生的点名状态重置为「未点名」，本轮记录已清空。";
+        validateAndRenderRoster();
+        renderCallBadge(); renderCallHistory();
+      });
+
+      /* 归档 */
+      function buildArchive() {
+        if (!state.stats) runStats();
+        var c = activeClassroom || CLASSROOMS[0];
+        var session = CF.createSessionManifest("ISAD", c.date, c.seq);
+        var bundle = CF.buildArchiveBundle(session, {
+          privacy_mode: byId("privacyMode").value,
+          roster: state.rosterRows.filter(function (r, idx) { return /^\d{8,12}$/.test(r.学号) && (state.badLines || []).indexOf(idx + 2) < 0; }).map(function (r) {
+            return { 学号: r.学号, 姓名: r.姓名, 专业: r.专业 || "未填写" };
+          }),
+          attendance: state.rosterRows.filter(function (r, idx) { return /^\d{8,12}$/.test(r.学号) && (state.badLines || []).indexOf(idx + 2) < 0; }).map(function (r) {
+            return { student_id: r.学号, status: r.status || "正常", call_status: r.callStatus || "未点名", call_seed: r.callSeed || "", remark: r.remark || "" };
+          }),
+          danmaku: [],
+          questions: state.questions.map(function (q) {
+            return { id: q.id, question_id: q.id, stem: q.stem, options: q.options, correct_index: q.correct };
+          }),
+          answers: (function () {
+            var all = [];
+            state.questions.forEach(function (q) { all = all.concat(q.answers); });
+            all.sort(function (a, b) { return a.id - b.id; });
+            return all;
+          })(),
+          stats: (function () {
+            var lines = [];
+            state.questions.forEach(function (q) {
+              var d = CF.dedupeAnswers(q.answers, "display_name");
+              var s = CF.computeStats(d.uniqueRows, { question_id: q.id, correct_index: q.correct });
+              var csv = CF.exportStatsCsv(s).replace(/\r?\n$/, "");
+              lines.push((lines.length ? csv.split(/\r?\n/).slice(1).join("\n") : csv) + "\n");
+            });
+            return lines;
+          })()
+        });
+        state.session = session; state.archive = bundle;
+        var mode = byId("privacyMode").selectedOptions[0].textContent;
+        byId("sessionDesc").textContent = "会话 " + session.session_id + " · 学号按「" + mode + "」处理";
+        byId("archiveHint").textContent = "共 " + bundle.length + " 个文本文件，不含任何凭据";
+        byId("archiveBadge").textContent = bundle.length + " 个文件";
+        byId("archiveNotice").style.display = "none";
+        var list = byId("fileList");
+        list.textContent = "";
+        bundle.forEach(function (file) {
+          var item = document.createElement("div");
+          item.className = "file-item";
+          item.innerHTML = "<span class='path'>" + esc(file.path) + "</span>" +
+            "<span class='pill'>" + (file.mime.indexOf("csv") >= 0 ? "CSV" : "JSON") + "</span>" +
+            "<span class='size muted'>" + file.content.length + " 字符</span>";
+          list.appendChild(item);
+        });
+        setKpi();
+      }
+      byId("buildArchiveBtn").addEventListener("click", buildArchive);
+      byId("privacyMode").addEventListener("change", function () { if (state.session) buildArchive(); });
+      byId("downloadBtn").addEventListener("click", function () {
+        if (!state.archive.length) buildArchive();
+        state.archive.forEach(function (file, index) {
+          setTimeout(function () { CF.downloadText(file.path.split("/").pop(), file.content, file.mime); }, index * 180);
+        });
+      });
+
+      /* 同步与失败降级 */
+      var FAIL_EXPLAIN = {
+        "401": "归档令牌失效或权限不足。系统保留本地已导出的归档文件，提示教师重新授权后补交，课堂作答与签到不受影响。",
+        "409": "仓库中同名文件已被更新，存在版本冲突。系统提示先拉取最新版本再合并提交，不会覆盖他人数据，本地文件完整保留。",
+        "429": "短时间内提交过于频繁，触发仓库限流。系统提示等待后自动重试，期间课堂互动照常进行，不作废已产生的数据。",
+        "network": "网络中断，暂时无法连接仓库。系统保留本地归档文件并在网络恢复后允许补交，课堂现场不中断。"
+      };
+      function simulateFailure(status) {
+        var error = status === "network" ? { message: "Failed to fetch" } : { status: status, message: "模拟错误" };
+        var result = CF.handleArchiveFailure(error);
+        var box = byId("failureResult");
+        box.style.display = "block";
+        box.className = "notice " + (result.retryable ? "info" : "err");
+        box.textContent = "【" + (status === "network" ? "网络中断" : status + " 归档失败") + "】\n" +
+          "系统提示：" + result.message + "\n" +
+          "处理建议：" + (FAIL_EXPLAIN[status] || "") + "\n" +
+          "是否可重试：" + (result.retryable ? "是，稍后可补交" : "否，需先处理授权或冲突");
+      }
+      Array.prototype.forEach.call(document.querySelectorAll(".fail-card"), function (c) {
+        c.addEventListener("click", function () { simulateFailure(c.getAttribute("data-status")); });
+      });
+      byId("syncBtn").addEventListener("click", function () {
+        if (!state.archive.length) buildArchive();
+        byId("syncNotice").className = "notice ok";
+        byId("syncNotice").textContent = "本次归档 " + state.archive.length + " 个文件已在本地生成，可点「数据归档 → 下载全部归档文件」后提交至测试仓库；演示环境不写入远端仓库。";
+      });
+
+      /* 一键演示 */
+      var steps = [
+        { view: "roster", run: function () { byId("importPanel").classList.add("open"); }, note: "名单与签到：可一键导入名单或逐个新增，表格中逐人修改签到状态与备注。" },
+        { view: "roster", run: function () { byId("importPanel").classList.remove("open"); byId("callSeed").value = "ISAD-20261218"; byId("callBtn").click(); byId("markPassBtn").click(); }, note: "课堂点名：默认只从未点过的人中按种子抽取，避免重复点到；标记通过后记录写入归档。" },
+        { view: "quiz", run: function () { submitAnswer(byId("answerStudent").value, parseInt(byId("answerChoice").value, 10)); }, note: "随堂测验：自己出题并设选项与答案，录入作答后自动去重统计。" },
+        { view: "archive", run: buildArchive, note: "数据归档：按会话生成六类数据与清单，学号脱敏、不含凭据。" },
+        { view: "sync", run: function () { simulateFailure("401"); }, note: "同步状态：点击四类失败场景查看降级提示，课堂现场不中断。" }
+      ];
+      var demoRunning = false;
+      byId("demoBtn").addEventListener("click", async function () {
+        if (demoRunning) return;
+        demoRunning = true;
+        var btn = byId("demoBtn");
+        btn.disabled = true;
+        if (byId("view-entry").classList.contains("active")) {
+          byId("entryCode").value = "847261";
+          enterClassroom("847261");
+        }
+        for (var i = 0; i < steps.length; i++) {
+          switchView(steps[i].view);
+          byId("narration").textContent = "步骤 " + (i + 1) + " / " + steps.length + " · " + steps[i].note;
+          steps[i].run();
+          btn.textContent = "演示中 " + (i + 1) + "/" + steps.length;
+          await sleep(2200);
+        }
+        btn.textContent = "▶ 一键演示";
+        btn.disabled = false;
+        demoRunning = false;
+        switchView("overview");
+        byId("narration").textContent = "演示完成，已回到课堂总览。可点左侧菜单逐页操作，或再次点「一键演示」。";
+      });
+
+      /* 多课堂与每周课次 */
+      var CLASSROOMS = [
+        { code: "847261", name: "信息资源管理 · 周五第 3–4 节", place: "文学院 302", date: "20261218", seq: 1, status: "未进入", suspended: false, history: [], roster: null },
+        { code: "847262", name: "档案学基础 · 周一第 1–2 节", place: "文学院 205", date: "20261218", seq: 2, status: "未进入", suspended: false, history: [], roster: null },
+        { code: "847263", name: "信息系统分析与设计 · 周三第 5–6 节", place: "实验楼 B401", date: "20261218", seq: 3, status: "未进入", suspended: false, history: [], roster: null }
+      ];
+      var classroomSnapshots = {};
+      var activeClassroom = null;
+
+      function pad2(n) { return n < 10 ? "0" + n : String(n); }
+      function nextWeekDate(compact) {
+        var y = parseInt(compact.slice(0, 4), 10), m = parseInt(compact.slice(4, 6), 10) - 1, d = parseInt(compact.slice(6, 8), 10);
+        var dt = new Date(y, m, d);
+        dt.setDate(dt.getDate() + 7);
+        return "" + dt.getFullYear() + pad2(dt.getMonth() + 1) + pad2(dt.getDate());
+      }
+      function findClassroom(code) {
+        var c = String(code || "").trim();
+        for (var i = 0; i < CLASSROOMS.length; i++) if (CLASSROOMS[i].code === c) return CLASSROOMS[i];
+        return null;
+      }
+      function sessionTitle(c) { return CF.createSessionManifest("ISAD", c.date, c.seq).session_id; }
+      function renderEntryClassList() {
+        var box = byId("entryClassList");
+        box.textContent = "";
+        CLASSROOMS.forEach(function (c) {
+          var item = document.createElement("div");
+          item.className = "file-item q-click";
+          var stateNote = c.status === "进行中"
+            ? (c.suspended ? "本次课未结束 · 重新进入可继续，不生成归档" : "当前操作窗口")
+            : (c.status === "已结束" ? "本次课已归档 · 下次进入开启新课次" : "尚未开始本周课次");
+          item.innerHTML = "<span class='pill'>课堂码 " + esc(c.code) + "</span>" +
+            "<span class='path'>" + esc(c.name) + "</span>" +
+            "<span class='muted'>" + esc(c.place) + "</span>" +
+            "<span class='pill" + (c.status === "进行中" ? " ok" : (c.status === "已结束" ? " warn" : "")) + "'>" + c.status + "</span>" +
+            (c.suspended ? "<span class='pill warn'>已暂停</span>" : "") +
+            "<span class='muted'>" + esc(stateNote) + " · " + (c.status === "进行中" ? "当前课次" : "下次课次") + " " + esc(sessionTitle(c)) + " · 已归档 " + c.history.length + " 次</span>";
+          item.addEventListener("click", function () {
+            byId("entryCode").value = c.code;
+            enterClassroom(c.code);
+          });
+          box.appendChild(item);
+        });
+        byId("entryCount").textContent = CLASSROOMS.length + " 个课堂";
+      }
+      function renderSessionHistory() {
+        var all = [];
+        CLASSROOMS.forEach(function (c) {
+          c.history.forEach(function (h) { all.push({ code: c.code, name: c.name, h: h }); });
+        });
+        all.sort(function (a, b) { return String(b.h.endedAt).localeCompare(String(a.h.endedAt)); });
+        byId("historyCount").textContent = all.length + " 次课";
+        var box = byId("sessionHistoryList");
+        box.textContent = "";
+        if (!all.length) {
+          box.innerHTML = "<div class='muted' style='font-size:12px'>暂无已结束课次。只有点「■ 结束本次课」才会归档本周课次；切换或退出不产生归档。下一周进入同一课堂开启新会话，名单沿用、历史归档保留。</div>";
+          return;
+        }
+        all.slice(0, 12).forEach(function (e) {
+          var item = document.createElement("div");
+          item.className = "file-item";
+          item.innerHTML = "<span class='pill'>课堂码 " + esc(e.code) + "</span>" +
+            "<span class='path'>" + esc(e.h.session_id) + "</span>" +
+            "<span class='muted'>" + esc(e.name) + "</span>" +
+            "<span class='muted'>" + esc(e.h.files) + " 个归档文件</span>" +
+            "<span class='pill ok'>已归档</span>";
+          box.appendChild(item);
+        });
+      }
+      function endSessionOf(code) {
+        var c = findClassroom(code);
+        if (!c || c.status !== "进行中") return null;
+        var snap = classroomSnapshots[code];
+        if (activeClassroom && activeClassroom.code === code) {
+          buildArchive();
+          snap = JSON.parse(JSON.stringify(state));
+          classroomSnapshots[code] = snap;
+        }
+        var sid = (snap && snap.session && snap.session.session_id) || sessionTitle(c);
+        var files = snap && snap.archive ? snap.archive.length : 0;
+        c.history.unshift({ session_id: sid, date: c.date, files: files, endedAt: new Date().toISOString() });
+        if (snap && snap.rosterRows) {
+          c.roster = snap.rosterRows.map(function (r) { return { 学号: r.学号, 姓名: r.姓名, 专业: r.专业 }; });
+        }
+        c.status = "已结束";
+        c.suspended = false;
+        c.date = nextWeekDate(c.date);
+        c.seq = 1;
+        delete classroomSnapshots[code];
+        if (activeClassroom && activeClassroom.code === code) activeClassroom = null;
+        return sid;
+      }
+      function initDefaultClassroomData(c) {
+        var rosterText = c && c.roster && c.roster.length
+          ? "学号\t姓名\t专业\n" + c.roster.map(function (r) { return [r.学号, r.姓名, r.专业].join("\t"); }).join("\n")
+          : SAMPLE_ROSTER;
+        byId("rosterInput").value = rosterText;
+        byId("qStem").value = "在课堂数据入仓时，对学生学号进行处理的主要目的是什么？";
+        byId("optA").value = "提高名单导入速度";
+        byId("optB").value = "在未影响教学追溯的前提下降低个人信息泄露风险";
+        byId("optC").value = "增加归档文件数量";
+        byId("optD").value = "替代课堂签到";
+        state.session = CF.createSessionManifest("ISAD", (c || CLASSROOMS[0]).date, (c || CLASSROOMS[0]).seq);
+        state.rosterRows = withStatus(parseRosterInput(rosterText));
+        state.questions = [{
+          id: state.nextQuestionId++,
+          stem: byId("qStem").value,
+          options: ["optA", "optB", "optC", "optD"].map(function (id) { return byId(id).value; }),
+          correct: 1,
+          answers: []
+        }];
+        state.activeId = state.questions[0].id;
+        state.currentCall = null; state.callHistory = [];
+        syncCurrent();
+        validateAndRenderRoster();
+        renderCallBadge(); renderCallHistory();
+        renderQuestionList(); renderQuestion();
+        byId("sampleAnswersBtn").click();
+        buildArchive();
+        setKpi();
+      }
+      function enterClassroom(code) {
+        var c = findClassroom(code);
+        if (!c) {
+          byId("entryNotice").className = "notice err";
+          byId("entryNotice").textContent = "课堂码「" + (code || "") + "」不存在。请点选下方已有课堂，或先新建课堂。";
+          return false;
+        }
+        var allowMulti = byId("allowMultiClass").checked;
+        var notes = [];
+        if (!allowMulti) {
+          CLASSROOMS.forEach(function (other) {
+            if (other.code !== c.code && other.status === "进行中") {
+              other.suspended = true;
+              notes.push("已暂停 " + other.code + "（本次课未结束，数据保留）");
+            }
+          });
+        }
+        if (activeClassroom && activeClassroom.status === "进行中") {
+          classroomSnapshots[activeClassroom.code] = JSON.parse(JSON.stringify(state));
+        }
+        var wasEnded = c.status === "已结束";
+        var resume = c.status === "进行中" && classroomSnapshots[c.code];
+        activeClassroom = c;
+        if (resume) {
+          var snap = classroomSnapshots[c.code];
+          Object.keys(snap).forEach(function (k) { state[k] = snap[k]; });
+          c.suspended = false;
+          syncCurrent();
+          validateAndRenderRoster();
+          renderCallBadge(); renderCallHistory();
+          renderQuestionList(); renderQuestion(); runStats(); buildArchive();
+        } else {
+          initDefaultClassroomData(c);
+          c.status = "进行中";
+          c.suspended = false;
+          notes.push((wasEnded ? "已开启下一周新课次 " : "已开启本周课次 ") + sessionTitle(c));
+        }
+        classroomSnapshots[c.code] = JSON.parse(JSON.stringify(state));
+        byId("topbarMeta").textContent = c.name;
+        byId("topbarCode").textContent = "课堂码 " + c.code;
+        byId("overviewDesc").textContent = "会话 " + state.session.session_id + " · " + c.name + " · 课堂进行中";
+        byId("entryNotice").className = "notice ok";
+        byId("entryNotice").textContent = (notes.length ? notes.join("；") + "；" : "") + "已进入 " + c.name + "（课堂码 " + c.code + "）。";
+        byId("endClassBtn").style.display = "";
+        byId("shell").classList.remove("entry-mode");
+        renderClassroomTabs();
+        renderEntryClassList();
+        renderSessionHistory();
+        switchView("overview");
+        return true;
+      }
+      function renderClassroomTabs() {
+        var box = byId("classroomTabs");
+        box.textContent = "";
+        var running = CLASSROOMS.filter(function (c) { return c.status === "进行中"; });
+        if (!byId("allowMultiClass").checked || running.length < 2) return;
+        var tip = document.createElement("span");
+        tip.className = "pill warn";
+        tip.textContent = "多课堂并行（演示模式）";
+        box.appendChild(tip);
+        running.forEach(function (c) {
+          var isActive = activeClassroom && activeClassroom.code === c.code;
+          var tab = document.createElement("div");
+          tab.className = "tab" + (isActive ? " active" : "");
+          tab.innerHTML = "<span class='pill" + (isActive ? " ok" : "") + "'>" + esc(c.code) + "</span><span>" + esc(c.name) + "</span>";
+          tab.addEventListener("click", function () { enterClassroom(c.code); });
+          box.appendChild(tab);
+        });
+      }
+      function exitToEntry(keepNotice) {
+        var pausedCode = "";
+        if (activeClassroom && activeClassroom.status === "进行中") {
+          classroomSnapshots[activeClassroom.code] = JSON.parse(JSON.stringify(state));
+          if (!byId("allowMultiClass").checked) {
+            activeClassroom.suspended = true;
+            pausedCode = activeClassroom.code;
+          }
+        }
+        activeClassroom = null;
+        byId("shell").classList.add("entry-mode");
+        byId("topbarMeta").textContent = "未进入课堂";
+        byId("topbarCode").textContent = "课堂码 —";
+        byId("endClassBtn").style.display = "none";
+        if (!keepNotice) {
+          byId("entryNotice").className = "notice info";
+          byId("entryNotice").textContent = (pausedCode
+            ? "已暂停课堂 " + pausedCode + " 的本次课，未生成归档；重新进入可继续，课次仍为「进行中」。"
+            : "输入下方任一课堂码，或直接点击课堂卡片进入。切换或退出只暂停，点「■ 结束本次课」才归档。");
+        }
+        renderClassroomTabs();
+        renderEntryClassList();
+        renderSessionHistory();
+        switchView("entry");
+      }
+      function endCurrentAndExit() {
+        if (!activeClassroom) { exitToEntry(); return; }
+        var code = activeClassroom.code;
+        var sid = endSessionOf(code);
+        exitToEntry(true);
+        byId("entryNotice").className = "notice ok";
+        byId("entryNotice").textContent = "课堂 " + code + " 的本次课 " + sid + " 已结束并归档；课堂状态为「已结束」，下周进入同一课堂会开启新会话。";
+      }
+      byId("homeBtn").addEventListener("click", function () { exitToEntry(); });
+      byId("allowMultiClass").addEventListener("change", function () {
+        byId("enterAllBtn").disabled = !this.checked;
+        var paused = [];
+        if (!this.checked) {
+          CLASSROOMS.forEach(function (c) {
+            if (activeClassroom && c.code === activeClassroom.code) return;
+            if (c.status === "进行中") {
+              c.suspended = true;
+              paused.push(c.code);
+            }
+          });
+        }
+        renderClassroomTabs();
+        renderEntryClassList();
+        renderSessionHistory();
+        byId("entryNotice").className = "notice info";
+        byId("entryNotice").textContent = this.checked
+          ? "已允许同时打开多个课堂（演示模式）。可以点「进入全部课堂」，或逐个进入后用顶部标签切换。"
+          : (paused.length ? "已关闭并行，其余课堂已暂停（本次课未结束，不生成归档）：" + paused.join("、") + "。" : "已关闭并行，一次只操作一个课堂。");
+      });
+      byId("endClassBtn").addEventListener("click", function () { endCurrentAndExit(); });
+      byId("enterAllBtn").addEventListener("click", function () {
+        if (!byId("allowMultiClass").checked) return;
+        CLASSROOMS.forEach(function (c) { enterClassroom(c.code); });
+        enterClassroom(CLASSROOMS[0].code);
+        byId("entryNotice").className = "notice ok";
+        byId("entryNotice").textContent = "已允许并同时进入全部 " + CLASSROOMS.length + " 个课堂，可在顶部课堂标签间直接切换。";
+      });
+      byId("entryBtn").addEventListener("click", function () { enterClassroom(byId("entryCode").value); });
+      byId("entryCode").addEventListener("keydown", function (e) { if (e.key === "Enter") enterClassroom(byId("entryCode").value); });
+      byId("createClassBtn").addEventListener("click", function () {
+        var code = byId("newClassCode").value.trim();
+        var name = byId("newClassName").value.trim() || ("新建课堂 " + code);
+        if (!/^\d{6}$/.test(code)) {
+          byId("entryNotice").className = "notice err";
+          byId("entryNotice").textContent = "课堂码需为 6 位数字。";
+          return;
+        }
+        if (findClassroom(code)) {
+          byId("entryNotice").className = "notice err";
+          byId("entryNotice").textContent = "课堂码 " + code + " 已存在，请直接点击进入。";
+          return;
+        }
+        CLASSROOMS.push({ code: code, name: name, place: "自建课堂", date: "20261218", seq: CLASSROOMS.length + 1, status: "未进入", suspended: false, history: [], roster: null });
+        byId("newClassCode").value = ""; byId("newClassName").value = "";
+        renderEntryClassList();
+        enterClassroom(code);
+      });
+
+      /* 初始化 */
+      initDefaultClassroomData(CLASSROOMS[0]);
+      activeClassroom = null;
+      renderEntryClassList();
+      renderSessionHistory();
+      switchView("entry");
+    })();
+  </script>
+</body>
+</html>
